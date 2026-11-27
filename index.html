@@ -160,15 +160,8 @@
     /* ---------- Hero ---------- */
     .hero {
       background: var(--navy); color: var(--white);
-      text-align: center; padding: 64px 0 96px;
+      text-align: center; padding: 128px 0 136px;
     }
-    .hero-film {
-      width: min(100%, 760px); margin: 0 auto 36px;
-      overflow: hidden; border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 12px; background: #06182a;
-      box-shadow: 0 18px 50px rgba(0,0,0,0.18);
-    }
-    .hero-film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; }
     .hero-lockup { display: inline-flex; flex-direction: column; align-items: center; gap: 30px; margin-bottom: 36px; text-decoration: none; }
     .hero-lockup .wm { align-items: center; }
     .hero-lockup .wm-name { color: var(--white); font-size: clamp(48px, 8vw, 84px); }
@@ -399,8 +392,6 @@
       .why-grid, .process-grid { grid-template-columns: 1fr 1fr; }
     }
     @media (max-width: 540px) {
-      .hero { padding: 32px 0 64px; }
-      .hero-film { margin-bottom: 28px; border-radius: 8px; }
       form .row { grid-template-columns: 1fr; }
       .other-list { grid-template-columns: 1fr; }
       .why-grid, .process-grid { grid-template-columns: 1fr; }
@@ -451,13 +442,6 @@
   <!-- ===== Hero ===== -->
   <section class="hero" id="top">
     <div class="wrap">
-      <div class="hero-film">
-        <video controls playsinline preload="none" width="1280" height="720"
-          poster="images/mearva-brand-video-poster.jpg" aria-label="Mearva Seafood brand video">
-          <source src="videos/mearva-brand-intro.mp4" type="video/mp4">
-          <a href="videos/mearva-brand-intro.mp4">Watch the Mearva Seafood video</a>
-        </video>
-      </div>
       <a href="#top" class="hero-lockup" aria-label="Mearva Seafood home">
         <!-- Reversed brand mark -->
         <svg width="104" height="104" viewBox="0 0 64 64" aria-label="Mearva Seafood logo">
@@ -1110,6 +1094,9 @@
     window.MEARVA_CHAT_API_URL = "https://mearva-chat.mearva.workers.dev/api/chat";
   </script>
   <script src="widget.js" defer></script>
+
+  <!-- Cloudflare Web Analytics (privacy-friendly, cookieless — no consent banner needed) -->
+  <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "a3fc0705f645416fb97237ea7d43b40c"}'></script>
 
 </body>
 </html>

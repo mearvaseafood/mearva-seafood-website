@@ -15,8 +15,20 @@
     (typeof window !== "undefined" && window.MEARVA_CHAT_API_URL) ||
     "https://mearva-chat.mearva.workers.dev/api/chat";
 
-  // Lead endpoint lives next to the chat endpoint on the same Worker.
+  // Lead endpoint lives next to the chat endpoint on the same Worker. Kept for
+  // reference; lead delivery no longer goes through it (see below).
   var API_LEAD_URL = API_URL.replace(/\/api\/chat(\/?)$/, "/api/lead$1");
+
+  // Lead delivery goes DIRECTLY to Web3Forms from the browser — the same path
+  // the website quote form uses, which Web3Forms accepts. Server-to-server
+  // submission from the Worker is blocked on Web3Forms' free plan (it returns
+  // "Could not submit this form for security reasons"), so the widget posts the
+  // enquiry itself. This access key is a PUBLIC form identifier — it is already
+  // present in index.html's quote form — and is NOT a secret.
+  var WEB3FORMS_SUBMIT_URL = "https://api.web3forms.com/submit";
+  var WEB3FORMS_KEY =
+    (typeof window !== "undefined" && window.MEARVA_WEB3FORMS_KEY) ||
+    "eeb54732-226c-49e3-8ae3-c374e8e34d28";
 
   var SALES_EMAIL = "sales@mearvaseafood.com";
   var PRIVACY_URL =
@@ -583,18 +595,60 @@
 
     // Marketing consent is separate from the enquiry and defaults to "no";
     // only a deliberate tick sends "yes". It never blocks the submission.
+    var consentLabel = consent ? "YES" : "NO";
+    var nowIso = new Date().toISOString();
+    var l = lead || {};
+
+    // Human-readable summary — mirrors what sales@ received before, so the
+    // notification email keeps the same tidy format.
+    var summary = [
+      "Source: Ask Mearva AI Assistant",
+      "Name: " + (l.name || "—"),
+      "Company: " + (l.company || "—"),
+      "Email: " + (l.email || "—"),
+      "Country: " + (l.country || "—"),
+      "Destination: " + (l.destination || "—"),
+      "Product: " + (l.product || "—"),
+      "Fresh/Frozen: " + (l.freshFrozen || "—"),
+      "Approximate Volume: " + (l.volume || "—"),
+      "Timing: " + (l.timing || "—"),
+      "Requirement Summary: " + (l.notes || "—"),
+      "",
+      "Marketing Consent: " + consentLabel,
+      "Consent Source: Ask Mearva",
+      "Consent Timestamp: " + nowIso,
+      "Consent Language: " + lang,
+      "Submitted: " + nowIso,
+    ].join("\n");
+
+    // Flat payload for Web3Forms (each key becomes a field in the email).
     var payload = {
-      lead: lead,
-      language: lang,
-      marketing_consent: consent ? "yes" : "no",
-      marketing_consent_timestamp: new Date().toISOString(),
-      marketing_consent_source: "ask_mearva",
-      marketing_consent_language: lang,
+      access_key: WEB3FORMS_KEY,
+      subject: "New AI Quote Lead — Mearva Seafood",
+      from_name: "Ask Mearva AI Assistant",
+      replyto: l.email || SALES_EMAIL,
+      Source: "Ask Mearva AI Assistant",
+      Name: l.name || "—",
+      Company: l.company || "—",
+      Email: l.email || "—",
+      Country: l.country || "—",
+      Destination: l.destination || "—",
+      Product: l.product || "—",
+      "Fresh/Frozen": l.freshFrozen || "—",
+      "Approximate Volume": l.volume || "—",
+      Timing: l.timing || "—",
+      "Requirement Summary": l.notes || "—",
+      "Marketing Consent": consentLabel,
+      "Consent Source": "Ask Mearva",
+      "Consent Timestamp": nowIso,
+      "Consent Language": lang,
+      Submitted: nowIso,
+      message: summary,
     };
 
-    fetch(API_LEAD_URL, {
+    fetch(WEB3FORMS_SUBMIT_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(payload),
     })
       .then(function (r) {
@@ -603,7 +657,7 @@
         });
       })
       .then(function (res) {
-        var success = res.ok && res.data && res.data.ok === true;
+        var success = res.ok && res.data && res.data.success === true;
         box.dataset.busy = "";
         if (success) {
           box.dataset.done = "1";

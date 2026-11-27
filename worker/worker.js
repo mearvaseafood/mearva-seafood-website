@@ -77,6 +77,9 @@ export default {
     if (request.method === "POST" && url.pathname === "/api/lead") {
       return handleLead(request, env, cors, ip, ctx);
     }
+    if (request.method === "POST" && url.pathname === "/api/confirm") {
+      return handleConfirm(request, env, cors, ip, ctx);
+    }
     return json({ error: "Not found" }, 404, cors);
   },
 };
@@ -298,6 +301,56 @@ async function handleLead(request, env, cors, ip, ctx) {
     ? body.language
     : "en";
   const confirmation = sendCustomerConfirmation(lead, confLang, env).catch(() => {});
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(confirmation);
+
+  return json({ ok: true }, 200, cors);
+}
+
+// --- /api/confirm -----------------------------------------------------------
+// Sends ONLY the customer acknowledgement email (Microsoft 365 / Graph). The
+// widget calls this AFTER the lead has already been delivered to Sales
+// (client-side, directly to Web3Forms). It is kept separate from /api/lead so
+// the confirmation still works even though lead delivery no longer passes
+// through the Worker. Best-effort and fully isolated: it never blocks, never
+// changes what the visitor was told, and never leaks send internals.
+async function handleConfirm(request, env, cors, ip, ctx) {
+  const rl = await checkRateLimit(env, ip, "cf", LEAD_RATE_LIMIT_MAX);
+  if (!rl.ok) {
+    return json({ ok: false, error: "rate_limited" }, 429, {
+      ...cors,
+      "Retry-After": String(rl.retryAfter),
+    });
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ ok: false, error: "invalid_body" }, 400, cors);
+  }
+
+  const raw = (body && body.lead) || {};
+  // Only the fields the acknowledgement email actually uses.
+  const lead = {
+    email: clean(raw.email, LEAD_CAPS.email),
+    product: clean(raw.product, LEAD_CAPS.product),
+    freshFrozen: clean(raw.freshFrozen, LEAD_CAPS.freshFrozen),
+    volume: clean(raw.volume, LEAD_CAPS.volume),
+    destination: clean(raw.destination, LEAD_CAPS.destination),
+  };
+
+  // Without a valid recipient there is nothing to send. Return ok either way —
+  // the lead itself was already delivered and must not appear to have failed.
+  if (!validEmail(lead.email)) {
+    return json({ ok: true }, 200, cors);
+  }
+
+  const lang = SUPPORTED_LANGUAGES.includes(body && body.language)
+    ? body.language
+    : "en";
+
+  // Best-effort, fully isolated — same contract the old /api/lead path used.
+  const confirmation = sendCustomerConfirmation(lead, lang, env).catch(() => {});
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(confirmation);
 
   return json({ ok: true }, 200, cors);

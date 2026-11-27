@@ -19,6 +19,12 @@
   // reference; lead delivery no longer goes through it (see below).
   var API_LEAD_URL = API_URL.replace(/\/api\/chat(\/?)$/, "/api/lead$1");
 
+  // Customer-acknowledgement endpoint on the same Worker. Called best-effort
+  // AFTER the lead is delivered to Sales, so the customer gets the automatic
+  // "we received your enquiry" email. Keeps the Microsoft 365 secrets on the
+  // server; the browser only sends the lead's own email + language.
+  var API_CONFIRM_URL = API_URL.replace(/\/api\/chat(\/?)$/, "/api/confirm$1");
+
   // Lead delivery goes DIRECTLY to Web3Forms from the browser — the same path
   // the website quote form uses, which Web3Forms accepts. Server-to-server
   // submission from the Worker is blocked on Web3Forms' free plan (it returns
@@ -662,6 +668,16 @@
         if (success) {
           box.dataset.done = "1";
           markLeadSubmitted(row);
+          // Best-effort customer acknowledgement email (Microsoft 365 / Graph,
+          // sent by the Worker). Fire-and-forget: it never blocks and never
+          // changes the "sent" result the visitor already sees.
+          try {
+            fetch(API_CONFIRM_URL, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ lead: lead, language: lang }),
+            }).catch(function () {});
+          } catch (e) { /* confirmation is optional; ignore any failure */ }
           var email = (lead && lead.email) || SALES_EMAIL;
           var msg = t().sent.replace("{email}", email);
           history.push({ role: "assistant", content: msg });
